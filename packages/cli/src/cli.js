@@ -60,6 +60,7 @@ Usage:
   ${NPX_CLI} login --finish
   ${NPX_CLI} login --wait
   ${NPX_CLI} publish <file.html> [--title "..."] [--name "..."] [--to email,email]
+  ${NPX_CLI} publish <file.html> --update <id-or-url> [--title "..."]
   ${NPX_CLI} rename <id-or-url> --name <text>
   ${NPX_CLI} rename <id-or-url> --no-name
   ${NPX_CLI} logout
@@ -462,7 +463,12 @@ async function cmdLogout(cfg, flags = {}) {
   console.log(message("logoutDone", lang));
 }
 
-async function publishViaAccount(filePath, html, flags, cfg, toEmails) {
+function passedServerMessage(data) {
+  if (!data || typeof data.message !== "string") return "";
+  return sanitizeServerText(data.message).trim();
+}
+
+async function publishViaAccount(filePath, html, flags, cfg, toEmails, updateId = "") {
   const session = readPublishSession();
   if (!session) {
     throw new Error(message("notLoggedIn", cliLang(flags)));
@@ -470,9 +476,14 @@ async function publishViaAccount(filePath, html, flags, cfg, toEmails) {
   const apiBase = (session.apiBase || apiBaseOf(cfg)).replace(/\/$/, "");
   const title =
     flags.title || path.basename(filePath, path.extname(filePath)) || "untitled";
-  const body = { html, title };
-  if (toEmails.length) body.to = toEmails;
-  if (typeof flags.name === "string" && flags.name !== "") body.name = flags.name;
+  const body = { html };
+  if (updateId) {
+    if (typeof flags.title === "string" && flags.title !== "") body.title = flags.title;
+  } else {
+    body.title = title;
+    if (toEmails.length) body.to = toEmails;
+    if (typeof flags.name === "string" && flags.name !== "") body.name = flags.name;
+  }
   const payload = JSON.stringify(body);
   const lang = cliLang(flags);
   const limit = await fetchUploadLimit({ apiBase, lang });
@@ -483,8 +494,11 @@ async function publishViaAccount(filePath, html, flags, cfg, toEmails) {
   ) {
     throw new Error(sanitizeServerText(limit.message));
   }
-  const res = await fetch(`${apiBase}/api/panels`, {
-    method: "POST",
+  const endpoint = updateId
+    ? `${apiBase}/api/panels/${encodeURIComponent(updateId)}/content`
+    : `${apiBase}/api/panels`;
+  const res = await fetch(endpoint, {
+    method: updateId ? "PUT" : "POST",
     headers: {
       accept: "application/json",
       "accept-language": acceptLanguageHeader(lang),
@@ -507,6 +521,8 @@ async function publishViaAccount(filePath, html, flags, cfg, toEmails) {
   throwIfNoHost(data, lang, "noHostPublish");
   throwIfSessionUnauthorized(res.status, lang);
   if (!res.ok) {
+    const fromServer = updateId ? passedServerMessage(data) : "";
+    if (fromServer) throw new Error(fromServer);
     throw new Error(message("publishRetry", lang, host));
   }
   if (!data.url || !data.id) {
@@ -525,23 +541,40 @@ async function publishViaAccount(filePath, html, flags, cfg, toEmails) {
     mock: false,
   };
   upsertPanel(entry);
-  console.log(
-    publishSuccessMessage(
-      { mode: entry.access.mode, url: data.url, emails: data.allowlist || toEmails },
-      lang
-    )
-  );
+  if (updateId) {
+    console.log(message("updateSuccess", lang, data.url));
+  } else {
+    console.log(
+      publishSuccessMessage(
+        { mode: entry.access.mode, url: data.url, emails: data.allowlist || toEmails },
+        lang
+      )
+    );
+  }
   printCopyValue("key:", data.id);
   console.log(`title:  ${entry.title}`);
   console.log(`host:   ${data.host || host}`);
   return entry;
 }
 
+function publishUpdateId(flags) {
+  if (flags.update === undefined || flags.update === false) return "";
+  if (typeof flags.update !== "string" || flags.update === "") return "";
+  return parsePanelRef(flags.update);
+}
+
 async function cmdPublish(fileArg, flags, cfg) {
-  if (!fileArg) {
-    throw new Error(
-      `Usage: ${NPX_CLI} publish <file.html> [--title "..."] [--name "..."] [--to email,email]`
-    );
+  const lang = cliLang(flags);
+  const wantsUpdate = flags.update !== undefined && flags.update !== false;
+  if (wantsUpdate && (flags.to !== undefined || flags.allowlist !== undefined)) {
+    throw new Error(message("updateNoAccessChange", lang));
+  }
+  const updateId = publishUpdateId(flags);
+  const usage = wantsUpdate
+    ? `Usage: ${NPX_CLI} publish <file.html> --update <id-or-url> [--title "..."]`
+    : `Usage: ${NPX_CLI} publish <file.html> [--title "..."] [--name "..."] [--to email,email]`;
+  if (!fileArg || (wantsUpdate && !updateId)) {
+    throw new Error(usage);
   }
   const filePath = path.resolve(fileArg);
   if (!fs.existsSync(filePath)) throw new Error(`File not found: ${filePath}`);
@@ -551,7 +584,7 @@ async function cmdPublish(fileArg, flags, cfg) {
   const useMock = Boolean(cfg.mock);
   const toEmails = parseToFlag(flags.to);
   if (flags.to !== undefined && flags.to !== true && toEmails.length === 0) {
-    throw new Error(message("missingToEmail", cliLang(flags)));
+    throw new Error(message("missingToEmail", lang));
   }
 
   const access = buildAccessMeta({
@@ -560,10 +593,10 @@ async function cmdPublish(fileArg, flags, cfg) {
   });
 
   if (!useMock) {
-    return publishViaAccount(filePath, html, flags, cfg, toEmails);
+    return publishViaAccount(filePath, html, flags, cfg, toEmails, updateId);
   }
 
-  const key = generateKey();
+  const key = updateId || generateKey();
   const title =
     flags.title ||
     path.basename(filePath, path.extname(filePath)) ||
@@ -584,8 +617,6 @@ async function cmdPublish(fileArg, flags, cfg) {
     html,
   };
   if (publisherEmail) record.publisherEmail = publisherEmail;
-
-  const lang = flags.lang === "en" ? "en" : "pt";
 
   process.stderr.write(
     `Publishing ${path.basename(filePath)} → mock KV key ${key}…\n`
@@ -619,7 +650,9 @@ async function cmdPublish(fileArg, flags, cfg) {
   };
   upsertPanel(entry);
 
-  console.log(message("mockPublishSuccess", lang));
+  console.log(
+    updateId ? message("updateSuccess", lang, url) : message("mockPublishSuccess", lang)
+  );
   printCopyValue("key:", key);
   console.log(`title:  ${title}`);
   console.log(
