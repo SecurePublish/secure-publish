@@ -11,7 +11,7 @@
 - Skill: https://securepublish.work/skill.md
 - CLI: https://securepublish.work/cli
 - npm: https://www.npmjs.com/package/@securepublish/cli
-- Source for this version: https://unpkg.com/browse/@securepublish/cli@1.0.4/ · https://cdn.jsdelivr.net/npm/@securepublish/cli@1.0.4/
+- Source for this version: https://unpkg.com/browse/@securepublish/cli@1.0.5/ · https://cdn.jsdelivr.net/npm/@securepublish/cli@1.0.5/
 
 **About code sign-in.** The code appears in your own terminal; type it only at app.securepublish.work/device, after you sign in with your account. We never ask for this code by email, chat, or phone. If someone sends you a code, do not type it.
 
@@ -43,16 +43,17 @@ Then ask: *Publish this HTML dashboard with Secure Publish.*
 The bin name is **`securepublish-cli`**. Do **not** `npm install secure-publish` or `npx secure-publish` (unrelated public package). Use the scoped npm package every time (npx does not leave `securepublish-cli` on PATH):
 
 ```bash
-npx --yes @securepublish/cli@1.0.4 login
-npx --yes @securepublish/cli@1.0.4 login --finish
-npx --yes @securepublish/cli@1.0.4 login --wait
-npx --yes @securepublish/cli@1.0.4 publish ./dashboard.html --title "Painel" --name "vendas-q3"
-npx --yes @securepublish/cli@1.0.4 publish ./dashboard.html --to ana@empresa.com,bia@empresa.com --name "ops-ana"
-npx --yes @securepublish/cli@1.0.4 rename <id-or-url> --name "vendas-q3"
-npx --yes @securepublish/cli@1.0.4 revoke <id-or-url>
-npx --yes @securepublish/cli@1.0.4 list
-npx --yes @securepublish/cli@1.0.4 logout
-npx --yes @securepublish/cli@1.0.4 doctor
+npx --yes @securepublish/cli@1.0.5 login
+npx --yes @securepublish/cli@1.0.5 login --finish
+npx --yes @securepublish/cli@1.0.5 login --wait
+npx --yes @securepublish/cli@1.0.5 publish ./dashboard.html --title "Painel" --name "vendas-q3"
+npx --yes @securepublish/cli@1.0.5 publish ./dashboard.html --to ana@empresa.com,bia@empresa.com --name "ops-ana"
+npx --yes @securepublish/cli@1.0.5 publish ./dashboard.html --update <id-or-url>
+npx --yes @securepublish/cli@1.0.5 rename <id-or-url> --name "vendas-q3"
+npx --yes @securepublish/cli@1.0.5 revoke <id-or-url>
+npx --yes @securepublish/cli@1.0.5 list
+npx --yes @securepublish/cli@1.0.5 logout
+npx --yes @securepublish/cli@1.0.5 doctor
 ```
 
 Agents: run `login`, show the URL and `user_code` in your own message, then run `login --finish`. Never run `login` through an output-condensing filter or wrapper (for example `rtk` in Claude Code).
@@ -60,7 +61,7 @@ Agents: run `login`, show the URL and `user_code` in your own message, then run 
 - **login** — request a one-time code, print the URL + code, flush, and exit. Then the user enters the code in the browser.
 - **login --finish** — poll until the browser sign-in is approved and store the session.
 - **login --wait** — old blocking behavior (print the code and wait in the same process).
-- **publish** — publishes an HTML file. By default, anyone with an email on your company domain can open it; use --to to allow only specific emails. There is a per-publish size limit set by the service. If the file is too large, the CLI stops before sending and says what to do.
+- **publish** — publishes an HTML file. By default, anyone with an email on your company domain can open it; use --to to allow only specific emails. There is a per-publish size limit set by the service. If the file is too large, the CLI stops before sending and says what to do. To replace the HTML of an already published panel and keep the same link, use `publish <file.html> --update <id-or-url>` (not `--to`).
 - **logout** — disconnect this machine.
 - **revoke** — take a published link down. Accepts the panel id or the full URL. Uses the signed-in account. Only the person who published it or the company account owner can remove it. An unknown or already-deleted id is treated as already removed.
 - **list** / **rename** / **doctor** — list published panels, change the link name, or check whether this machine is signed in.

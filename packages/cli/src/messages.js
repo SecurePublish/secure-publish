@@ -141,6 +141,24 @@ export const MESSAGES = {
     pt: "Não consegui publicar agora. Tente de novo em instantes.",
     en: "Couldn't publish right now. Try again in a moment.",
   },
+  updateSuccess: {
+    pt: (url) =>
+      urlOwnLine(
+        "Atualizei o conteúdo. O link continua o mesmo:",
+        url,
+        "O conteúdo novo pode levar até cerca de 1 minuto para aparecer em todas as regiões."
+      ),
+    en: (url) =>
+      urlOwnLine(
+        "Content updated. The link is the same:",
+        url,
+        "The new content can take up to about a minute to show up in every region."
+      ),
+  },
+  updateNoAccessChange: {
+    pt: "Não dá para mudar quem acessa ao atualizar o conteúdo. Atualize sem --to.",
+    en: "You can't change who can open the link when updating content. Update without --to.",
+  },
   renameRetry: {
     pt: "Não consegui alterar o nome agora. Tente de novo em instantes.",
     en: "Couldn't change the name right now. Try again in a moment.",

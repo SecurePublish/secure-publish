@@ -1,6 +1,6 @@
 {
   "name": "@securepublish/cli",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "CLI to publish AI HTML dashboards behind company SSO",
   "type": "module",
   "bin": {
